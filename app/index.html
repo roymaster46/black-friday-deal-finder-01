@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DealSleigh — Black Friday deals, checked twice</title>
+<meta name="description" content="Real Black Friday deals at named stores, with sale price, usual price, discount, store link and check time — plus an honest verdict on each one.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap masthead-in">
+    <a class="brand" href="#/">
+      <span class="brand-mark" aria-hidden="true">&#10052;</span>
+      <span class="brand-name">DealSleigh</span>
+      <span class="brand-tag">Black Friday 2026</span>
+    </a>
+    <p class="masthead-line">Real deals, checked twice. No hype, no inflated "was" prices.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="finder" aria-label="Deal finder">
+    <form class="controls" id="controls">
+      <label class="ctl ctl-search">
+        <span class="ctl-label">Search</span>
+        <input id="q" type="search" placeholder="Search a product or a store…" autocomplete="off">
+      </label>
+      <label class="ctl">
+        <span class="ctl-label">Category</span>
+        <select id="category"></select>
+      </label>
+      <label class="ctl">
+        <span class="ctl-label">Store</span>
+        <select id="store"></select>
+      </label>
+      <label class="ctl">
+        <span class="ctl-label">Min. discount</span>
+        <select id="minDiscount">
+          <option value="0">Any discount</option>
+          <option value="20">20% off or more</option>
+          <option value="35">35% off or more</option>
+          <option value="50">50% off or more</option>
+        </select>
+      </label>
+      <label class="ctl">
+        <span class="ctl-label">Sort by</span>
+        <select id="sort">
+          <option value="score">Best deal score</option>
+          <option value="discount">Biggest discount</option>
+          <option value="savings">Biggest savings</option>
+          <option value="price">Lowest price</option>
+        </select>
+      </label>
+    </form>
+    <p class="summary" id="summary" aria-live="polite"></p>
+    <div id="view"></div>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p><strong>How this works.</strong> Every price on this page was read on
+  27 November 2026 from the named store's own Black Friday page, or from a
+  deals source that names the store. Each deal shows when it was checked and
+  where. Sale prices can change — tap the store link to confirm before you buy.</p>
+  <p class="foot-small">DealSleigh is an independent deal finder, not affiliated
+  with any store listed here. Store names belong to their owners.</p>
+</footer>
+
+<script src="data.js"></script>
+<script src="views.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
