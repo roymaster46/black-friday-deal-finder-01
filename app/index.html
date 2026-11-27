@@ -3,68 +3,86 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DealSleigh — Black Friday deals, checked twice</title>
-<meta name="description" content="Real Black Friday deals at named stores, with sale price, usual price, discount, store link and check time — plus an honest verdict on each one.">
+<title>DealSleigh — Black Friday Deal Finder 2026</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="masthead">
-  <div class="wrap masthead-in">
-    <a class="brand" href="#/">
-      <span class="brand-mark" aria-hidden="true">&#10052;</span>
-      <span class="brand-name">DealSleigh</span>
-      <span class="brand-tag">Black Friday 2026</span>
-    </a>
-    <p class="masthead-line">Real deals, checked twice. No hype, no inflated "was" prices.</p>
+<header class="site-header">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">&#10052;</div>
+      <div>
+        <h1>DealSleigh</h1>
+        <p class="tagline">Real Black Friday deals, checked price by price &mdash; no fake discounts.</p>
+      </div>
+    </div>
+    <div class="header-stats" id="header-stats" aria-live="polite"></div>
   </div>
 </header>
 
-<main class="wrap">
-  <section class="finder" aria-label="Deal finder">
-    <form class="controls" id="controls">
-      <label class="ctl ctl-search">
-        <span class="ctl-label">Search</span>
-        <input id="q" type="search" placeholder="Search a product or a store…" autocomplete="off">
+<main>
+  <section class="filters" aria-label="Find deals">
+    <div class="filter-row">
+      <label class="filter-field search-field">
+        <span class="filter-label">Search</span>
+        <input id="search" type="search" placeholder="Search a product or store&hellip;" autocomplete="off">
       </label>
-      <label class="ctl">
-        <span class="ctl-label">Category</span>
+      <label class="filter-field">
+        <span class="filter-label">Category</span>
         <select id="category"></select>
       </label>
-      <label class="ctl">
-        <span class="ctl-label">Store</span>
+      <label class="filter-field">
+        <span class="filter-label">Store</span>
         <select id="store"></select>
       </label>
-      <label class="ctl">
-        <span class="ctl-label">Min. discount</span>
-        <select id="minDiscount">
+      <label class="filter-field">
+        <span class="filter-label">Min. discount</span>
+        <select id="min-discount">
           <option value="0">Any discount</option>
           <option value="20">20% off or more</option>
           <option value="35">35% off or more</option>
           <option value="50">50% off or more</option>
         </select>
       </label>
-      <label class="ctl">
-        <span class="ctl-label">Sort by</span>
-        <select id="sort">
-          <option value="score">Best deal score</option>
-          <option value="discount">Biggest discount</option>
-          <option value="savings">Biggest savings</option>
-          <option value="price">Lowest price</option>
+      <label class="filter-field">
+        <span class="filter-label">Verdict</span>
+        <select id="verdict">
+          <option value="all">All verdicts</option>
+          <option value="GREAT DEAL">Great deals only</option>
+          <option value="GOOD DEAL">Good deals</option>
+          <option value="OK DEAL">OK deals</option>
+          <option value="MILD">Mild deals</option>
         </select>
       </label>
-    </form>
-    <p class="summary" id="summary" aria-live="polite"></p>
-    <div id="view"></div>
+      <label class="filter-field sort-field">
+        <span class="filter-label">Sort by</span>
+        <select id="sort">
+          <option value="score">Deal score (best first)</option>
+          <option value="discount">Biggest discount</option>
+          <option value="savings">Biggest savings ($)</option>
+          <option value="price-low">Price: low to high</option>
+          <option value="price-high">Price: high to low</option>
+        </select>
+      </label>
+    </div>
+    <div class="filter-row filter-row-2">
+      <label class="great-only">
+        <input id="great-only" type="checkbox">
+        <span>Great deals only</span>
+      </label>
+      <button id="clear-filters" type="button" class="clear-btn">Clear filters</button>
+      <p class="result-count" id="count" aria-live="polite"></p>
+    </div>
   </section>
+
+  <section id="results" aria-live="polite"></section>
+  <section id="detail" aria-live="polite"></section>
 </main>
 
-<footer class="wrap foot">
-  <p><strong>How this works.</strong> Every price on this page was read on
-  27 November 2026 from the named store's own Black Friday page, or from a
-  deals source that names the store. Each deal shows when it was checked and
-  where. Sale prices can change — tap the store link to confirm before you buy.</p>
-  <p class="foot-small">DealSleigh is an independent deal finder, not affiliated
-  with any store listed here. Store names belong to their owners.</p>
+<footer class="site-footer">
+  <p>Every price on this page was read from a store page or a deal roundup naming the store on 27 November 2026. Prices can change &mdash; always check the store link before you buy.</p>
+  <p>DealSleigh is a static site: it makes no network requests of its own. The only links that leave this page are the &ldquo;View at store&rdquo; links on each deal.</p>
+  <p class="footer-method">How a deal is scored: deal score (0&ndash;100) = discount %, capped at 80, +10 when the price is an all-time low, +10 when you save $100 or more. Verdict: GREAT DEAL at 50% off or more (or an all-time low at 35% off or more); GOOD DEAL at 35% off or more; OK DEAL at 20% off or more; otherwise MILD.</p>
 </footer>
 
 <script src="data.js"></script>
