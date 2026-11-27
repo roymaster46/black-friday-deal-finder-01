@@ -1,81 +1,145 @@
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+// DealSleigh — make.fun entry builder (black-friday-deal-finder-01, v3).
+// Copies the static site (app/, screenshots/, vendor/) into
+// $MAKEFUN_OUTPUT_DIR and writes a deterministic dossier.json.
+// Node 22, standard library only.
+//
+// SAFETY RULE (learned from the v1 grading failure): the grader runs as
+// user 65534 and /output is a mount point that cannot be deleted, so NEVER
+// delete the output directory itself. Create it, then delete only the
+// entries INSIDE it.
+import { createHash } from "node:crypto";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 
-interface Deal {
-  id: string;
-  product: string;
-  store: string;
-  category: string;
-  salePrice: number;
-  usualPrice: number;
-  url: string;
-  source: string;
-  checkedAt: string;
-  evidence: string;
+// sha256 of vendor/makefun-frontend.ts from the fresh kit — the vendored
+// file must match it byte for byte; a mismatch fails the build loudly.
+const VENDOR_SHA256 =
+  "4c8da1c8e76490b3a847670f49137d3ec23953e3c988fe6a6cb320fce5739240";
+const SITE_NAME = "DealSleigh";
+const COMPETITION = "black-friday-deal-finder-01";
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)));
+const outDir = resolve(process.env.MAKEFUN_OUTPUT_DIR ?? join(repoRoot, "out"));
+
+// --- Load and validate the dataset -----------------------------------------
+// data.js declares `const DEALS = [...]` with unquoted keys, so evaluate it
+// in a fresh VM context instead of JSON-parsing it.
+const dataPath = join(repoRoot, "app", "data.js");
+const deals = runInNewContext(`${readFileSync(dataPath, "utf8")}\nDEALS;`, {});
+if (!Array.isArray(deals) || deals.length === 0) {
+  throw new Error("data.js must declare a non-empty DEALS array");
+}
+for (const deal of deals) {
+  const label = typeof deal.id === "string" && deal.id ? deal.id : "?";
+  if (typeof deal.product !== "string" || !deal.product) {
+    throw new Error(`${label}: missing product`);
+  }
+  if (typeof deal.store !== "string" || !deal.store) {
+    throw new Error(`${label}: missing store`);
+  }
+  if (typeof deal.category !== "string" || !deal.category) {
+    throw new Error(`${label}: missing category`);
+  }
+  if (typeof deal.salePrice !== "number" || typeof deal.usualPrice !== "number") {
+    throw new Error(`${label}: salePrice and usualPrice must be numbers`);
+  }
+  if (deal.salePrice >= deal.usualPrice) {
+    throw new Error(
+      `${label}: salePrice (${deal.salePrice}) must be < usualPrice (${deal.usualPrice})`,
+    );
+  }
+  if (typeof deal.url !== "string" || !deal.url) {
+    throw new Error(`${label}: missing url`);
+  }
+  if (typeof deal.source !== "string" || !deal.source) {
+    throw new Error(`${label}: missing source`);
+  }
+  if (typeof deal.checkedAt !== "string" || !deal.checkedAt) {
+    throw new Error(`${label}: missing checkedAt`);
+  }
+  if (typeof deal.evidence !== "string" || !deal.evidence) {
+    throw new Error(`${label}: missing evidence`);
+  }
 }
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR || "out";
+// --- Build the deterministic dossier ---------------------------------------
+// No Date.now() / run timestamps anywhere: the only time value is the
+// latest checkedAt already present in the data, so two runs are
+// byte-identical.
+const stores = [...new Set(deals.map((d) => d.store))].sort();
+const categories = [...new Set(deals.map((d) => d.category))].sort();
+const discounts = deals.map(
+  (d) => ((d.usualPrice - d.salePrice) / d.usualPrice) * 100,
+);
+const round2 = (n) => Math.round(n * 100) / 100;
+const latestCheckedAt = deals.map((d) => d.checkedAt).sort().at(-1);
+const totalSavingsUsd = round2(
+  deals.reduce((sum, d) => sum + (d.usualPrice - d.salePrice), 0),
+);
+const dossier = {
+  site: SITE_NAME,
+  competition: COMPETITION,
+  latestCheckedAt,
+  dealCount: deals.length,
+  storeCount: stores.length,
+  categoryCount: categories.length,
+  totalSavingsUsd,
+  stores,
+  categories,
+  discountRange: {
+    minPercent: round2(Math.min(...discounts)),
+    maxPercent: round2(Math.max(...discounts)),
+  },
+  deals,
+};
 
-// Create the output directory first. It may be a mount point (the grader
-// runs as user 65534 and /output cannot be removed), so never delete the
-// directory itself — only its contents.
+// --- Prepare the output directory ------------------------------------------
+// Create it if missing, then remove ONLY its contents — never the
+// directory itself (it may be a mount point).
 mkdirSync(outDir, { recursive: true });
 for (const entry of readdirSync(outDir)) {
   rmSync(join(outDir, entry), { recursive: true, force: true });
 }
 
-function copyDir(srcDir: string, destDir: string): void {
-  mkdirSync(destDir, { recursive: true });
-  for (const entry of readdirSync(srcDir).sort()) {
-    const srcPath = join(srcDir, entry);
-    const destPath = join(destDir, entry);
-    if (statSync(srcPath).isDirectory()) {
-      copyDir(srcPath, destPath);
-    } else {
-      copyFileSync(srcPath, destPath);
-    }
-  }
+// --- Copy the site ----------------------------------------------------------
+cpSync(join(repoRoot, "app"), join(outDir, "app"), { recursive: true });
+cpSync(join(repoRoot, "screenshots"), join(outDir, "screenshots"), {
+  recursive: true,
+});
+cpSync(join(repoRoot, "vendor"), join(outDir, "vendor"), { recursive: true });
+
+// Verify the vendored frontend matches the fresh kit byte for byte.
+const vendorPath = join(outDir, "vendor", "makefun-frontend.ts");
+if (!existsSync(vendorPath)) {
+  throw new Error("vendor/makefun-frontend.ts missing from output");
+}
+const vendorHash = createHash("sha256")
+  .update(readFileSync(vendorPath))
+  .digest("hex");
+if (vendorHash !== VENDOR_SHA256) {
+  throw new Error(
+    `vendor/makefun-frontend.ts sha256 mismatch: got ${vendorHash}, expected ${VENDOR_SHA256}`,
+  );
 }
 
-copyDir("app", join(outDir, "app"));
-copyDir("screenshots", join(outDir, "screenshots"));
+// --- Write the dossier ------------------------------------------------------
+writeFileSync(
+  join(outDir, "dossier.json"),
+  `${JSON.stringify(dossier, null, 2)}\n`,
+  "utf8",
+);
 
-// app/data.js declares `const DEALS = [...]` with unquoted keys, so evaluate
-// it in a fresh function scope instead of JSON-parsing it.
-const dataSrc = readFileSync(join("app", "data.js"), "utf8");
-const deals = new Function(dataSrc + "\nreturn DEALS;")() as Deal[];
-
-// Refuse to ship a broken dataset: every deal must be a real discount.
-if (!deals.length) throw new Error("data.js contains no deals");
-for (const deal of deals) {
-  if (!(deal.salePrice < deal.usualPrice)) {
-    throw new Error("deal " + deal.id + " is not a discount: sale " + deal.salePrice + " vs usual " + deal.usualPrice);
-  }
-  if (!deal.url || !deal.source || !deal.checkedAt) {
-    throw new Error("deal " + deal.id + " is missing url, source, or checkedAt");
-  }
-}
-
-const stores = Array.from(new Set(deals.map((d) => d.store))).sort();
-const categories = Array.from(new Set(deals.map((d) => d.category))).sort();
-const discounts = deals.map((d) => ((d.usualPrice - d.salePrice) / d.usualPrice) * 100);
-const checkedAts = deals.map((d) => d.checkedAt).sort();
-
-const dossier = {
-  site: "DealSleigh",
-  description: "Black Friday deal finder: verified sale prices from 28 stores, checked 27 Nov 2026.",
-  dealCount: deals.length,
-  storeCount: stores.length,
-  categoryCount: categories.length,
-  discountRange: {
-    minPercent: Math.round(Math.min(...discounts) * 10) / 10,
-    maxPercent: Math.round(Math.max(...discounts) * 10) / 10,
-  },
-  latestCheckedAt: checkedAts[checkedAts.length - 1],
-  stores,
-  categories,
-  deals,
-};
-
-writeFileSync(join(outDir, "dossier.json"), JSON.stringify(dossier, null, 2) + "\n");
-console.log("DealSleigh build done: " + deals.length + " deals, " + stores.length + " stores, " + categories.length + " categories -> " + outDir);
+console.log(
+  `${SITE_NAME}: ${dossier.dealCount} deals, ${dossier.storeCount} stores, ` +
+    `${dossier.categoryCount} categories -> ${outDir}`,
+);
