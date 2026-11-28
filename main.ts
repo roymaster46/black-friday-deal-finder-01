@@ -101,7 +101,7 @@ const dossier = {
   stores,
   categories,
   checkedAt: "2026-11-27T16:00:00Z",
-  method: "Every price was read live from a store page or a roundup that names the store on Nov 27, 2026, and checked against the store's usual price. Deals were dropped for inflated list prices, member-only or promo-code prices, sub-$10 items, and cuts under 20% off. Where the manufacturer's MSRP is publicly listed below the store's previous price, the cut is scored against the MSRP.",
+  method: "Every price was read live from a store page or a roundup that names the store on Nov 27, 2026, and checked against the store's usual price. Deals were dropped for inflated list prices, maker-store-only listings with no third-party list to check the cut against, member-only or promo-code prices, sub-$10 items, and cuts under 20% off. Where the manufacturer's MSRP is publicly listed below the store's previous price, the cut is scored against the MSRP. Deals sold only on the maker's own store, where the discount rests only on the maker's own strikethrough price and no third-party list exists to check it against, are not listed.",
   deals,
 };
 
