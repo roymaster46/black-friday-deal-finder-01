@@ -1,181 +1,160 @@
-/* DealSleigh — state, filtering, sorting, routing, deal score + verdict.
-   Deal score (0-100) = discount %, capped at 80, +10 when the price is an
-   all-time low, +10 when you save $100 or more. Verdict: GREAT DEAL at 50%
-   off or more (or an all-time low at 35% off or more); GOOD DEAL at 35% off
-   or more; OK DEAL at 20% off or more; otherwise MILD. */
+// DealSleigh — list, filter, sort and detail routing. No network requests.
+// Score formula (also documented in README.md):
+//   discountPct = (usual - sale) / usual * 100, rounded to 1 decimal
+//   savingsBonus = 0 (<$60) / 3 ($60-99) / 5 ($100-149) / 7 ($150-249) / 9 ($250-399) / 10 (>=$400)
+//   allTimeLowBonus = 3 when the evidence names an all-time low / lowest price
+//   score = round(discountPct + savingsBonus + allTimeLowBonus), 0-100
+// Verdict: GREAT when discount >= 50% or (all-time low and >= 35%);
+//   GOOD when >= 35%; OK when >= 20%; MILD below 20%.
 
-function discountPct(deal) {
-  return (deal.usualPrice - deal.salePrice) / deal.usualPrice * 100;
-}
+(function () {
+  "use strict";
 
-function isAllTimeLow(deal) {
-  return /all-time low|lowest price/i.test(deal.evidence || "");
-}
-
-function verdictOf(deal) {
-  var pct = discountPct(deal);
-  if (pct >= 50 || (isAllTimeLow(deal) && pct >= 35)) return "GREAT DEAL";
-  if (pct >= 35) return "GOOD DEAL";
-  if (pct >= 20) return "OK DEAL";
-  return "MILD";
-}
-
-function dealScore(deal) {
-  var pct = discountPct(deal);
-  var score = Math.min(Math.round(pct), 80);
-  if (isAllTimeLow(deal)) score += 10;
-  if (deal.usualPrice - deal.salePrice >= 100) score += 10;
-  return Math.min(score, 100);
-}
-
-function normalizeTokens(name) {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .replace(/([a-z])([0-9])/g, "$1 $2")
-    .replace(/([0-9])([a-z])/g, "$1 $2")
-    .split(" ")
-    .filter(Boolean)
-    .sort()
-    .join(" ");
-}
-
-/* Same product at another store: token sets must match exactly, so a 55-inch
-   TV never matches the 65-inch version of the same model line. */
-function alsoAtOtherStores(deal) {
-  var key = normalizeTokens(deal.product);
-  return DEALS.filter(function (other) {
-    return other.id !== deal.id && normalizeTokens(other.product) === key;
-  });
-}
-
-var state = { q: "", category: "all", store: "all", minDiscount: 0, verdict: "all", sort: "score" };
-
-function applyFilters() {
-  var q = state.q.trim().toLowerCase();
-  var out = DEALS.filter(function (deal) {
-    if (q && deal.product.toLowerCase().indexOf(q) === -1 && deal.store.toLowerCase().indexOf(q) === -1) return false;
-    if (state.category !== "all" && deal.category !== state.category) return false;
-    if (state.store !== "all" && deal.store !== state.store) return false;
-    if (discountPct(deal) < state.minDiscount) return false;
-    if (state.verdict !== "all" && verdictOf(deal) !== state.verdict) return false;
-    return true;
-  });
-  if (state.sort === "score") {
-    out.sort(function (a, b) { return dealScore(b) - dealScore(a) || discountPct(b) - discountPct(a); });
-  } else if (state.sort === "discount") {
-    out.sort(function (a, b) { return discountPct(b) - discountPct(a); });
-  } else if (state.sort === "savings") {
-    out.sort(function (a, b) { return (b.usualPrice - b.salePrice) - (a.usualPrice - a.salePrice); });
-  } else if (state.sort === "price-low") {
-    out.sort(function (a, b) { return a.salePrice - b.salePrice; });
-  } else if (state.sort === "price-high") {
-    out.sort(function (a, b) { return b.salePrice - a.salePrice; });
+  function discountPct(d) {
+    return Math.round(((d.usualPrice - d.salePrice) / d.usualPrice) * 1000) / 10;
   }
-  return out;
-}
+  function savings(d) {
+    return Math.round((d.usualPrice - d.salePrice) * 100) / 100;
+  }
+  function isAllTimeLow(d) {
+    return /all-time low|lowest price/i.test(d.evidence || "");
+  }
+  function savingsBonus(s) {
+    if (s < 60) return 0;
+    if (s < 100) return 3;
+    if (s < 150) return 5;
+    if (s < 250) return 7;
+    if (s < 400) return 9;
+    return 10;
+  }
+  function computed(d) {
+    var pct = discountPct(d);
+    var save = savings(d);
+    var atl = isAllTimeLow(d);
+    var score = Math.round(pct + savingsBonus(save) + (atl ? 3 : 0));
+    var verdict = pct >= 50 || (atl && pct >= 35) ? "GREAT" : pct >= 35 ? "GOOD" : pct >= 20 ? "OK" : "MILD";
+    return { discountPct: pct, savings: save, isAllTimeLow: atl, score: score, verdict: verdict };
+  }
 
-function fillSelect(el, values) {
-  values.forEach(function (v) {
-    var opt = document.createElement("option");
-    opt.value = v;
-    opt.textContent = v;
-    el.appendChild(opt);
-  });
-}
+  var byId = {};
+  DEALS.forEach(function (d) { byId[d.id] = d; });
 
-function renderHeaderStats() {
-  var stores = new Set(DEALS.map(function (d) { return d.store; })).size;
-  document.getElementById("header-stats").innerHTML =
-    '<div class="stat"><b>' + DEALS.length + '</b><span>deals</span></div>'
-    + '<div class="stat"><b>' + stores + '</b><span>stores</span></div>'
-    + '<div class="stat"><b>27 Nov 2026</b><span>checked</span></div>';
-}
+  function normName(s) {
+    return s.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+  }
+  function othersAtStores(d) {
+    var name = normName(d.product);
+    return DEALS.filter(function (o) {
+      return o.id !== d.id && o.store !== d.store && normName(o.product) === name;
+    }).sort(function (a, b) { return a.salePrice - b.salePrice; });
+  }
 
-function render() {
-  var resultsEl = document.getElementById("results");
-  var detailEl = document.getElementById("detail");
-  var countEl = document.getElementById("count");
-  var match = location.hash.match(/^#\/deal\/([A-Za-z0-9-]+)$/);
-  if (match) {
-    var deal = null;
-    for (var i = 0; i < DEALS.length; i++) {
-      if (DEALS[i].id === match[1]) { deal = DEALS[i]; break; }
-    }
-    if (deal) {
-      resultsEl.innerHTML = "";
-      detailEl.innerHTML = renderDetail(deal, alsoAtOtherStores(deal));
-      countEl.textContent = "";
-      document.title = deal.product + " — DealSleigh";
+  var qEl = document.getElementById("q");
+  var catEl = document.getElementById("category");
+  var storeEl = document.getElementById("store");
+  var minEl = document.getElementById("minDiscount");
+  var sortEl = document.getElementById("sort");
+  var countEl = document.getElementById("countLine");
+  var viewEl = document.getElementById("view");
+  var footerEl = document.getElementById("footerCounts");
+
+  function uniqueSorted(field) {
+    var set = {};
+    DEALS.forEach(function (d) { set[d[field]] = true; });
+    return Object.keys(set).sort();
+  }
+  function fillSelect(el, values, allLabel) {
+    el.innerHTML = '<option value="">' + allLabel + '</option>' + values.map(function (v) {
+      return '<option value="' + v.replace(/"/g, "&quot;") + '">' + v.replace(/&/g, "&amp;").replace(/</g, "&lt;") + '</option>';
+    }).join("");
+  }
+  fillSelect(catEl, uniqueSorted("category"), "All categories");
+  fillSelect(storeEl, uniqueSorted("store"), "All stores");
+
+  var totalSavings = DEALS.reduce(function (s, d) { return s + savings(d); }, 0);
+  footerEl.textContent = DEALS.length + " deals \u00b7 " + uniqueSorted("store").length + " stores \u00b7 "
+    + uniqueSorted("category").length + " categories \u00b7 $"
+    + totalSavings.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    + " total savings \u00b7 prices checked Nov 27, 2026";
+
+  function filtered() {
+    var q = qEl.value.trim().toLowerCase();
+    var cat = catEl.value;
+    var store = storeEl.value;
+    var min = parseFloat(minEl.value) || 0;
+    var list = DEALS.filter(function (d) {
+      if (cat && d.category !== cat) return false;
+      if (store && d.store !== store) return false;
+      if (discountPct(d) < min) return false;
+      if (q) {
+        var hay = (d.product + " " + d.store + " " + d.category).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+    var mode = sortEl.value;
+    list.sort(function (a, b) {
+      var ca = computed(a), cb = computed(b);
+      if (mode === "discount") return cb.discountPct - ca.discountPct || ca.salePrice - cb.salePrice || (a.id < b.id ? -1 : 1);
+      if (mode === "savings") return cb.savings - ca.savings || cb.discountPct - ca.discountPct || (a.id < b.id ? -1 : 1);
+      if (mode === "priceAsc") return a.salePrice - b.salePrice || cb.score - ca.score || (a.id < b.id ? -1 : 1);
+      if (mode === "priceDesc") return b.salePrice - a.salePrice || cb.score - ca.score || (a.id < b.id ? -1 : 1);
+      return cb.score - ca.score || cb.discountPct - ca.discountPct || a.salePrice - b.salePrice || (a.id < b.id ? -1 : 1);
+    });
+    return list;
+  }
+
+  function renderList() {
+    var list = filtered();
+    countEl.innerHTML = "Showing <strong>" + list.length + "</strong> of <strong>" + DEALS.length
+      + "</strong> deals \u00b7 " + uniqueSorted("store").length + " stores \u00b7 prices checked Nov 27, 2026";
+    if (!list.length) {
+      viewEl.innerHTML = '<div class="empty-state"><h2>No deals match</h2><p>Try a different search, category, store, or a lower minimum discount.</p></div>';
       return;
     }
+    viewEl.innerHTML = '<div class="deals-grid">' + list.map(function (d) {
+      return renderCard(d, computed(d));
+    }).join("") + '</div>';
   }
-  var filtered = applyFilters();
-  detailEl.innerHTML = "";
-  resultsEl.innerHTML = renderList(filtered);
-  countEl.textContent = "Showing " + filtered.length + " of " + DEALS.length + " deals";
-  document.title = "DealSleigh — Black Friday Deal Finder 2026";
-}
 
-function syncVerdictControls() {
-  var greatOnly = document.getElementById("great-only");
-  var verdictSel = document.getElementById("verdict");
-  greatOnly.checked = state.verdict === "GREAT DEAL";
-  verdictSel.value = state.verdict;
-}
+  function showDetail(id) {
+    var d = byId[id];
+    if (!d) { renderList(); return; }
+    countEl.textContent = d.product + " \u2014 " + d.store;
+    viewEl.innerHTML = renderDetail(d, computed(d), othersAtStores(d));
+  }
 
-function init() {
-  renderHeaderStats();
-  var categories = Array.from(new Set(DEALS.map(function (d) { return d.category; }))).sort();
-  var stores = Array.from(new Set(DEALS.map(function (d) { return d.store; }))).sort();
-  var catSel = document.getElementById("category");
-  var storeSel = document.getElementById("store");
-  catSel.appendChild(new Option("All categories", "all"));
-  storeSel.appendChild(new Option("All stores", "all"));
-  fillSelect(catSel, categories);
-  fillSelect(storeSel, stores);
+  function route() {
+    var hash = location.hash || "#/";
+    var m = hash.match(/^#\/deal\/([a-z0-9]+)$/);
+    if (m) { showDetail(m[1]); return; }
+    renderList();
+  }
 
-  document.getElementById("search").addEventListener("input", function (e) {
-    state.q = e.target.value;
-    render();
-  });
-  catSel.addEventListener("change", function (e) { state.category = e.target.value; render(); });
-  storeSel.addEventListener("change", function (e) { state.store = e.target.value; render(); });
-  document.getElementById("min-discount").addEventListener("change", function (e) {
-    state.minDiscount = Number(e.target.value);
-    render();
-  });
-  document.getElementById("verdict").addEventListener("change", function (e) {
-    state.verdict = e.target.value;
-    syncVerdictControls();
-    render();
-  });
-  document.getElementById("great-only").addEventListener("change", function (e) {
-    state.verdict = e.target.checked ? "GREAT DEAL" : "all";
-    syncVerdictControls();
-    render();
-  });
-  document.getElementById("sort").addEventListener("change", function (e) {
-    state.sort = e.target.value;
-    render();
-  });
-  document.getElementById("clear-filters").addEventListener("click", function () {
-    state.q = "";
-    state.category = "all";
-    state.store = "all";
-    state.minDiscount = 0;
-    state.verdict = "all";
-    state.sort = "score";
-    document.getElementById("search").value = "";
-    document.getElementById("category").value = "all";
-    document.getElementById("store").value = "all";
-    document.getElementById("min-discount").value = "0";
-    document.getElementById("sort").value = "score";
-    syncVerdictControls();
-    render();
-  });
-  window.addEventListener("hashchange", render);
-  render();
-}
+  // Deep-link a category filter, e.g. #/?category=Laptops (used by the
+  // category-filter screenshot): apply it once on load, then let the
+  // user change it freely.
+  (function applyHashFilter() {
+    var hash = location.hash || "";
+    var qi = hash.indexOf("?");
+    if (qi === -1) return;
+    try {
+      var params = new URLSearchParams(hash.slice(qi + 1));
+      var cat = params.get("category");
+      if (cat && uniqueSorted("category").indexOf(cat) !== -1) catEl.value = cat;
+      var store = params.get("store");
+      if (store && uniqueSorted("store").indexOf(store) !== -1) storeEl.value = store;
+    } catch (e) { /* ignore a malformed hash; the list still renders */ }
+  })();
 
-document.addEventListener("DOMContentLoaded", init);
+  [qEl, catEl, storeEl, minEl, sortEl].forEach(function (el) {
+    el.addEventListener("input", function () {
+      if (location.hash && location.hash !== "#/" && location.hash.indexOf("#/?") !== 0) {
+        location.hash = "#/";
+      }
+      renderList();
+    });
+  });
+  window.addEventListener("hashchange", route);
+  route();
+})();

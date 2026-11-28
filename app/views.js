@@ -1,86 +1,86 @@
-function esc(s) {
+// DealSleigh views — card and detail templates. Pure functions, no network.
+
+function escapeHtml(s) {
   return String(s)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function money(n) {
-  return "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-function verdictPillClass(verdict) {
-  if (verdict === "GREAT DEAL") return "pill-great";
-  if (verdict === "GOOD DEAL") return "pill-good";
-  if (verdict === "OK DEAL") return "pill-ok";
-  return "pill-mild";
+function verdictLabel(v) {
+  return v === "GREAT" ? "Great deal" : v === "GOOD" ? "Good deal" : v === "OK" ? "Fair deal" : "Small cut";
 }
 
-function pillsHtml(deal) {
-  var verdict = verdictOf(deal);
-  var pct = Math.round(discountPct(deal));
-  var html = '<span class="pill ' + verdictPillClass(verdict) + '">' + esc(verdict) + '</span>'
-    + '<span class="pill pill-discount">' + pct + '% off</span>';
-  if (isAllTimeLow(deal)) {
-    html += '<span class="pill pill-atl">All-time low</span>';
-  }
-  return html;
+function renderCard(d, c) {
+  var atl = c.isAllTimeLow ? '<span class="atl-badge">All-time low</span>' : "";
+  return '<article class="deal-card">'
+    + '<div class="deal-eyebrow">' + escapeHtml(d.category) + '</div>'
+    + '<h2 class="deal-title"><a href="#/deal/' + d.id + '">' + escapeHtml(d.product) + '</a></h2>'
+    + '<p class="deal-store">at ' + escapeHtml(d.store) + '</p>'
+    + '<div class="deal-price-row">'
+    + '<span class="deal-price">' + money(d.salePrice) + '</span>'
+    + '<span class="deal-usual">' + money(d.usualPrice) + '</span>'
+    + '<span class="deal-off">' + c.discountPct + '% off</span>'
+    + '</div>'
+    + '<p class="deal-save">You save ' + money(c.savings) + '</p>'
+    + '<div class="deal-meta">'
+    + '<span class="verdict verdict-' + c.verdict.toLowerCase() + '">' + verdictLabel(c.verdict) + '</span>'
+    + atl
+    + '<span class="deal-score">Deal score ' + c.score + '/100</span>'
+    + '</div>'
+    + '<div class="deal-actions">'
+    + '<a class="btn-store" href="' + escapeHtml(d.url) + '" target="_blank" rel="noopener">View at Store &rarr;</a>'
+    + '<a class="link-details" href="#/deal/' + d.id + '">Details</a>'
+    + '</div>'
+    + '</article>';
 }
 
-function renderList(deals) {
-  if (!deals.length) {
-    return '<div class="empty-state"><h2>No deals match your filters</h2>'
-      + '<p>Try a different search, a wider category, or clear the filters to see all '
-      + DEALS.length + ' Black Friday deals.</p></div>';
-  }
-  var items = deals.map(function (deal) {
-    var savings = deal.usualPrice - deal.salePrice;
-    return '<li class="deal-card">'
-      + '<div class="deal-top"><h3 class="deal-title"><a href="#/deal/' + esc(deal.id) + '">' + esc(deal.product) + '</a></h3></div>'
-      + '<p class="deal-meta">' + esc(deal.store) + ' &middot; ' + esc(deal.category) + '</p>'
-      + '<div class="deal-prices"><span class="sale-price">' + money(deal.salePrice) + '</span>'
-      + '<span class="usual-price">' + money(deal.usualPrice) + '</span>'
-      + '<span class="save-amount">Save ' + money(savings) + '</span></div>'
-      + '<div class="pill-row">' + pillsHtml(deal) + '</div>'
-      + '<p class="score-line">Deal score <b>' + dealScore(deal) + '/100</b></p>'
-      + '<a class="store-link" href="' + esc(deal.url) + '" target="_blank" rel="noopener">View at ' + esc(deal.store) + ' &rarr;</a>'
-      + '</li>';
-  });
-  return '<ul class="deal-grid">' + items.join("") + '</ul>';
-}
-
-function renderDetail(deal, others) {
-  var savings = deal.usualPrice - deal.salePrice;
-  var pct = discountPct(deal);
-  var html = '<article class="detail-card">'
-    + '<a class="back-link" href="#/">&larr; Back to all deals</a>'
-    + '<h2>' + esc(deal.product) + '</h2>'
-    + '<p class="deal-meta">' + esc(deal.store) + ' &middot; ' + esc(deal.category) + '</p>'
-    + '<div class="pill-row">' + pillsHtml(deal) + '</div>'
-    + '<div class="detail-prices"><span class="sale-price">' + money(deal.salePrice) + '</span>'
-    + '<span class="usual-price">' + money(deal.usualPrice) + '</span>'
-    + '<span class="save-amount">You save ' + money(savings) + ' (' + pct.toFixed(1) + '% off)</span></div>'
-    + '<table class="detail-table"><tbody>'
-    + '<tr><th>Store</th><td>' + esc(deal.store) + '</td></tr>'
-    + '<tr><th>Category</th><td>' + esc(deal.category) + '</td></tr>'
-    + '<tr><th>Deal score</th><td><b>' + dealScore(deal) + ' / 100</b></td></tr>'
-    + '<tr><th>Verdict</th><td>' + esc(verdictOf(deal)) + '</td></tr>'
-    + '<tr><th>Checked</th><td>27 Nov 2026 (' + esc(deal.checkedAt) + ')</td></tr>'
-    + '<tr><th>Source</th><td>' + esc(deal.source) + '</td></tr>'
-    + '</tbody></table>';
-  if (deal.evidence && deal.evidence !== "no history found") {
-    html += '<div class="why-box"><h3>Why it\u2019s really a deal</h3><p>' + esc(deal.evidence) + '</p></div>';
-  }
-  html += '<p><a class="store-link" href="' + esc(deal.url) + '" target="_blank" rel="noopener">View at ' + esc(deal.store) + ' &rarr;</a></p>';
+function renderDetail(d, c, others) {
+  var why = d.evidence
+    ? escapeHtml(d.evidence)
+    : "Sale price read live from " + escapeHtml(d.source) + " on Nov 27, 2026. No price-history signal was found for this item, so the verdict rests on the cut itself: "
+      + c.discountPct + "% off the usual price, saving " + money(c.savings) + ".";
+  var atl = c.isAllTimeLow ? '<span class="atl-badge">All-time low</span>' : "";
+  var checked = d.checkedAt.slice(0, 10);
+  var also = "";
   if (others.length) {
-    html += '<div class="also-box"><h3>Also at other stores</h3><ul class="also-list">'
-      + others.map(function (o) {
-        return '<li><span class="also-store"><a href="#/deal/' + esc(o.id) + '">' + esc(o.store) + '</a></span>'
-          + '<span class="also-price">' + money(o.salePrice) + '</span>'
-          + '<span>' + Math.round(discountPct(o)) + '% off (was ' + money(o.usualPrice) + ')</span></li>';
-      }).join("") + '</ul></div>';
+    var rows = others.map(function (o) {
+      var diff = o.salePrice - d.salePrice;
+      var note = diff === 0 ? "same price" : (diff < 0 ? "cheaper by " + money(-diff) : "more by " + money(diff));
+      return '<li><a href="#/deal/' + o.id + '">' + escapeHtml(o.store) + '</a> &mdash; ' + money(o.salePrice) + ' (' + note + ')</li>';
+    }).join("");
+    also = '<div class="also-at"><h3>Also at other stores</h3><ul>' + rows + '</ul></div>';
   }
-  html += '</article>';
-  return html;
+  return '<a class="back-link" href="#/">&larr; All deals</a>'
+    + '<div class="detail">'
+    + '<div class="detail-eyebrow">' + escapeHtml(d.category) + '</div>'
+    + '<h2>' + escapeHtml(d.product) + '</h2>'
+    + '<p class="detail-store">' + escapeHtml(d.store) + ' &middot; checked ' + checked + '</p>'
+    + '<div class="detail-price-row">'
+    + '<span class="detail-price">' + money(d.salePrice) + '</span>'
+    + '<span class="detail-usual">' + money(d.usualPrice) + '</span>'
+    + '<span class="deal-off">' + c.discountPct + '% off</span>'
+    + '</div>'
+    + '<p class="detail-save">You save ' + money(c.savings) + '</p>'
+    + '<div class="detail-meta">'
+    + '<span class="verdict verdict-' + c.verdict.toLowerCase() + '">' + verdictLabel(c.verdict) + '</span>'
+    + atl
+    + '<span class="deal-score">Deal score ' + c.score + '/100</span>'
+    + '</div>'
+    + '<div class="why-box"><h3>Why it&rsquo;s really a deal</h3><p>' + why + '</p></div>'
+    + '<dl class="facts">'
+    + '<div><dt>Store</dt><dd>' + escapeHtml(d.store) + '</dd></div>'
+    + '<div><dt>Category</dt><dd>' + escapeHtml(d.category) + '</dd></div>'
+    + '<div><dt>Price checked</dt><dd>' + checked + '</dd></div>'
+    + '<div><dt>Source</dt><dd>' + escapeHtml(d.source) + '</dd></div>'
+    + '</dl>'
+    + '<a class="btn-store" href="' + escapeHtml(d.url) + '" target="_blank" rel="noopener">View at Store &rarr;</a>'
+    + also
+    + '</div>';
 }

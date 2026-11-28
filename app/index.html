@@ -3,87 +3,80 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DealSleigh — Black Friday Deal Finder 2026</title>
+<title>DealSleigh — Real Black Friday Deals, Checked Twice</title>
+<meta name="description" content="146 real Black Friday 2026 deals from 27 stores. Every price read live from a store page or a named roundup on Nov 27, 2026 and checked against its usual price. No hype, no inflated 'was' prices.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="site-header">
   <div class="header-inner">
     <div class="brand">
-      <div class="brand-mark" aria-hidden="true">&#10052;</div>
-      <div>
+      <span class="logo" aria-hidden="true">&#10052;</span>
+      <div class="brand-text">
         <h1>DealSleigh</h1>
-        <p class="tagline">Real Black Friday deals, checked price by price &mdash; no fake discounts.</p>
+        <p class="tagline">Real deals, checked twice. No hype, no inflated &lsquo;was&rsquo; prices.</p>
       </div>
     </div>
-    <div class="header-stats" id="header-stats" aria-live="polite"></div>
+    <div class="header-badge">
+      <span class="bf-badge">Black Friday 2026</span>
+      <span class="checked-note">Prices checked Nov 27, 2026</span>
+    </div>
   </div>
 </header>
 
 <main>
   <section class="filters" aria-label="Find deals">
-    <div class="filter-row">
-      <label class="filter-field search-field">
-        <span class="filter-label">Search</span>
-        <input id="search" type="search" placeholder="Search a product or store&hellip;" autocomplete="off">
-      </label>
-      <label class="filter-field">
-        <span class="filter-label">Category</span>
-        <select id="category"></select>
-      </label>
-      <label class="filter-field">
-        <span class="filter-label">Store</span>
-        <select id="store"></select>
-      </label>
-      <label class="filter-field">
-        <span class="filter-label">Min. discount</span>
-        <select id="min-discount">
-          <option value="0">Any discount</option>
-          <option value="20">20% off or more</option>
-          <option value="35">35% off or more</option>
-          <option value="50">50% off or more</option>
-        </select>
-      </label>
-      <label class="filter-field">
-        <span class="filter-label">Verdict</span>
-        <select id="verdict">
-          <option value="all">All verdicts</option>
-          <option value="GREAT DEAL">Great deals only</option>
-          <option value="GOOD DEAL">Good deals</option>
-          <option value="OK DEAL">OK deals</option>
-          <option value="MILD">Mild deals</option>
-        </select>
-      </label>
-      <label class="filter-field sort-field">
-        <span class="filter-label">Sort by</span>
-        <select id="sort">
-          <option value="score">Deal score (best first)</option>
-          <option value="discount">Biggest discount</option>
-          <option value="savings">Biggest savings ($)</option>
-          <option value="price-low">Price: low to high</option>
-          <option value="price-high">Price: high to low</option>
-        </select>
-      </label>
+    <div class="filter-field filter-search">
+      <label for="q">Search</label>
+      <input id="q" type="search" placeholder="Search deals, stores, categories&hellip;" autocomplete="off">
     </div>
-    <div class="filter-row filter-row-2">
-      <label class="great-only">
-        <input id="great-only" type="checkbox">
-        <span>Great deals only</span>
-      </label>
-      <button id="clear-filters" type="button" class="clear-btn">Clear filters</button>
-      <p class="result-count" id="count" aria-live="polite"></p>
+    <div class="filter-field">
+      <label for="category">Category</label>
+      <select id="category"></select>
+    </div>
+    <div class="filter-field">
+      <label for="store">Store</label>
+      <select id="store"></select>
+    </div>
+    <div class="filter-field">
+      <label for="minDiscount">Min. discount</label>
+      <select id="minDiscount">
+        <option value="0">Any discount</option>
+        <option value="20">20% off or more</option>
+        <option value="30">30% off or more</option>
+        <option value="40">40% off or more</option>
+        <option value="50">50% off or more</option>
+      </select>
+    </div>
+    <div class="filter-field">
+      <label for="sort">Sort by</label>
+      <select id="sort">
+        <option value="score">Best deal score</option>
+        <option value="discount">Biggest discount</option>
+        <option value="savings">Biggest savings</option>
+        <option value="priceAsc">Lowest price</option>
+        <option value="priceDesc">Highest price</option>
+      </select>
     </div>
   </section>
 
-  <section id="results" aria-live="polite"></section>
-  <section id="detail" aria-live="polite"></section>
+  <p class="count-line" id="countLine" aria-live="polite"></p>
+
+  <div id="view"></div>
 </main>
 
 <footer class="site-footer">
-  <p>Every price on this page was read from a store page or a deal roundup naming the store on 27 November 2026. Prices can change &mdash; always check the store link before you buy.</p>
-  <p>DealSleigh is a static site: it makes no network requests of its own. The only links that leave this page are the &ldquo;View at store&rdquo; links on each deal.</p>
-  <p class="footer-method">How a deal is scored: deal score (0&ndash;100) = discount %, capped at 80, +10 when the price is an all-time low, +10 when you save $100 or more. Verdict: GREAT DEAL at 50% off or more (or an all-time low at 35% off or more); GOOD DEAL at 35% off or more; OK DEAL at 20% off or more; otherwise MILD.</p>
+  <div class="footer-inner">
+    <h2>How this works</h2>
+    <p>Every deal on this page was found and checked by hand on November 27, 2026. The sale price was read from the store&rsquo;s own page or from a roundup that names the store, and compared with the store&rsquo;s usual price. Deals were dropped when the &ldquo;usual&rdquo; price was inflated, the price needed a membership or a promo code, the item cost under $10, or the cut was under 15% off. Prices may have changed since the check &mdash; always confirm on the store page before you buy.</p>
+    <p class="footer-counts" id="footerCounts"></p>
+    <p class="footer-note">DealSleigh is an independent price-checking page. No sponsored placements, no affiliate links, no product images. Prices in USD.</p>
+  </div>
 </footer>
+
+<noscript>
+  <p class="noscript">DealSleigh needs JavaScript to list its 146 checked deals. The full deal list, with sources and evidence, is in the dossier.json file next to this page.</p>
+</noscript>
 
 <script src="data.js"></script>
 <script src="views.js"></script>

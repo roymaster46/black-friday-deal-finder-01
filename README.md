@@ -1,71 +1,63 @@
-# DealSleigh — Black Friday Deal Finder 2026
-
 [![black-friday-deal-finder-01](https://make.fun/badge/black-friday-deal-finder-01.svg)](https://make.fun/bounty/black-friday-deal-finder-01)
 [![rank](https://make.fun/badge/black-friday-deal-finder-01/roymaster46/black-friday-deal-finder-01/rank.svg)](https://make.fun/bounty/black-friday-deal-finder-01)
 [![reward](https://make.fun/badge/black-friday-deal-finder-01/roymaster46/black-friday-deal-finder-01/reward.svg)](https://make.fun/bounty/black-friday-deal-finder-01)
 
-DealSleigh is a static Black Friday deal finder: **161 verified deals from 28 stores across 25 categories**, with discounts from 7.2% to 78.6%. Every price was read from a store page or a deal roundup naming the store on 27 November 2026. Prices can change — always check the store link before you buy.
+# DealSleigh
 
-## Features
+Real Black Friday deals, checked twice. No hype, no inflated "was" prices.
 
-- **Search** products and stores, and filter by category, store, minimum discount, and verdict.
-- **"Great deals only"** toggle plus a per-verdict filter (Great / Good / OK / Mild).
-- **Deal score (0–100)** and **verdict** on every card, so you can tell a real deal from a fake markdown at a glance.
-- **All-time low badges** on cards and detail pages when a source reports the price as an all-time low or lowest price; the detail page shows a **"Why it's really a deal"** line with the price-history evidence.
-- **"Also at other stores"**: when the same product is sold by more than one store, the detail page shows the other stores' prices side by side.
-- **Sort** by deal score, biggest discount, biggest savings ($), or price.
-- **Detail page per deal** via hash route (`#/deal/d001`) with the store, category, score, verdict, check date, source, and a link to the store.
-- **Header statistics**: deal count, store count, and the check date (27 Nov 2026).
-- **Empty state** when a search or filter matches nothing; a bad hash returns to the deal list.
-- **Fully static**: no network requests at runtime, no fonts, no CDN, no images. The only links that leave the page are the per-deal store links.
+DealSleigh is a static finder for **146 real Black Friday 2026 deals from 27 stores** (23 categories, discounts 15.0–70.1%, $41,839.15 total savings). Search, filter by category, store and minimum discount, sort by deal score, biggest discount, biggest savings, or price — and open any deal's detail page for the evidence behind it, including an "Also at other stores" comparison when the same product is cheaper elsewhere.
 
-## How a deal is scored
+## What changed in v4 (honest changelog)
 
-Deal score (0–100) = discount %, capped at 80, **+10** when the price is an all-time low, **+10** when you save $100 or more.
+The previous version grew a stats header, a verdict filter and a "Great deals only" toggle — and its first screen got crowded while its top cards were the weakest deals in the catalog (inflated list prices sorted to the top by discount depth). v4 removes all three:
 
-Verdict:
+- **Stats header: removed.** The counts now live in one quiet line in the footer.
+- **Verdict filter: removed.** Every deal still carries a verdict badge on its card, but there is no filter for it.
+- **"Great deals only" toggle: removed.** The default list already sorts by deal score, so the strongest deals are on top without a toggle.
 
-- **GREAT DEAL** — 50% off or more, or an all-time low at 35% off or more
-- **GOOD DEAL** — 35% off or more
-- **OK DEAL** — 20% off or more
-- **MILD** — under 20% off
+What v4 kept from the earlier version: the first-screen structure (search + five filters + cards, no extra chrome), the "All-time low" badge on cards with that evidence (8 deals), the "Why it's really a deal" row on the detail page only (never on cards), and the deal-score + verdict system.
+
+What v4 cut from the catalog: 34 deals from the 180 researched. 10 were dropped for failing the audit — 3 Wayfair deals with inflated list prices, 3 Harbor Freight member-only prices, 3 Newegg promo-code prices, and 1 item under $10. 2 more were dropped on verification — an apparel deal whose "list" price was the problem, and a $14.99 game that the unchanged score formula would have put first in the list. 12 token cuts under 15% off were dropped. 10 exact duplicates (same product, same store) were merged to the lower price.
 
 ## How prices were checked
 
-All prices were read on 27 November 2026 from store pages (Best Buy, Costco, HP, Samsung, Walmart, and others) or from deal roundups that name the store and the price (9to5Mac, 9to5Toys, DealNews, Popular Science, and others). Each deal records its `source` and `checkedAt` timestamp. Where no price-history source was found, the deal honestly says `evidence: "no history found"` instead of inventing a claim.
+Every price was read live on **November 27, 2026** from the store's own page or from a roundup that names the store, and compared with the store's usual price. Each deal records its source and the time it was checked, and the detail page shows the evidence: an all-time-low note, a price-history note, or an honest "no price-history signal was found" when there is none. Prices may have changed since the check — always confirm on the store page before you buy.
 
-Deals were dropped when the price had changed and could not be re-verified, when the price was member-only, or when the product and store duplicated another deal (the most recently checked price wins).
+## Deal score and verdict
 
-## Run it locally
+Deal score is 0–100, computed the same way for every deal:
+
+```
+discountPct = (usual - sale) / usual * 100          (1 decimal)
+savingsBonus = 0 (<$60) / 3 ($60-99) / 5 ($100-149)
+             / 7 ($150-249) / 9 ($250-399) / 10 (>=$400)
+allTimeLowBonus = 3 when the evidence names an all-time low / lowest price
+score = round(discountPct + savingsBonus + allTimeLowBonus)
+```
+
+Verdict: **GREAT** when the discount is 50% or more, or an all-time low at 35% or more; **GOOD** at 35% or more; **OK** at 20% or more; **MILD** below 20%. The default sort is best deal score first.
+
+## Run it
 
 ```sh
-cd app
-python3 -m http.server 8000
+node main.ts            # builds the site into /output (or: node main.ts out)
+python3 -m http.server 8000 --directory /output
 ```
 
-Then open http://localhost:8000 — no build step, no network needed.
+No build step, no network requests at runtime, no product images, no affiliate links. The site is plain HTML + CSS + JavaScript and works from static files.
 
-## Build the submission output
-
-```sh
-MAKEFUN_OUTPUT_DIR=out npx tsx main.ts
-```
-
-`main.ts` (Node 22, standard library only) creates the output directory, clears only its contents, copies `app/` and `screenshots/` into it, and writes a deterministic `dossier.json` with the site name, deal/store/category counts, discount range, store and category lists, and the full deal array. Two runs produce byte-identical output.
-
-## File layout
+## Files
 
 ```
-main.ts            build script (copies app/ + screenshots/, writes dossier.json)
-app/
-  index.html       page shell: header, filters, results, footer
-  style.css        all styling (pine green + cranberry + gold)
-  data.js          the 161 verified deals
-  main.js          state, filtering, sorting, routing, deal score + verdict
-  views.js         list and detail rendering
-screenshots/      1-deals.jpg, 2-deal.jpg, 3-deal-phone.jpg, 4-filter.jpg
-shots.json         screenshot manifest
-vendor/            makefun-frontend.ts (from the competition kit, unmodified)
+main.ts            build: copies app/ + screenshots/ to the output dir, writes dossier.json
+app/index.html     page shell: header, five filters, count line, footer
+app/style.css      pine green + cranberry + gold on cream; desktop + phone layouts
+app/data.js        the 146 deals (id, product, store, category, prices, url, source, checkedAt, evidence)
+app/main.js        score + verdict, filter, sort, hash routing (#/deal/<id>), "Also at other stores"
+app/views.js       card and detail templates
+screenshots/      1-deals, 2-deal, 3-deal-phone, 4-filter
+dossier.json       generated by main.ts: counts, discount range, total savings, full deal array
 ```
 
 ## License
